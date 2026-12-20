@@ -56,6 +56,13 @@ jobs:
             fi
           done < build/libbox-inspect/classes.txt
 
+      - name: Inspect Libbox entry-point signatures
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "=== io.nekohasekai.libbox.Libbox ==="
+          javap -classpath build/libbox-inspect/classes.jar -public io.nekohasekai.libbox.Libbox
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
