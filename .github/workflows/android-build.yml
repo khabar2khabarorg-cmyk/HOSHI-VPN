@@ -59,6 +59,26 @@ jobs:
             fi
           done < build/libbox-inspect/classes.txt
 
+      - name: Inspect Android platform callback value types
+        shell: bash
+        run: |
+          set -euo pipefail
+          for class_name in \
+            io.nekohasekai.libbox.Notification \
+            io.nekohasekai.libbox.WIFIState \
+            io.nekohasekai.libbox.ConnectionOwner \
+            io.nekohasekai.libbox.LocalDNSTransport \
+            io.nekohasekai.libbox.BridgeSession \
+            io.nekohasekai.libbox.NeighborUpdateListener \
+            io.nekohasekai.libbox.RoutePrefixIterator \
+            io.nekohasekai.libbox.StringIterator \
+            io.nekohasekai.libbox.StringBox \
+            io.nekohasekai.libbox.SystemProxyStatus \
+            io.nekohasekai.libbox.SetupOptions; do
+            echo "--- $class_name"
+            javap -classpath build/libbox-inspect/classes.jar -public "$class_name" || true
+          done
+
       - name: Inspect Libbox entry-point signatures
         shell: bash
         run: |
