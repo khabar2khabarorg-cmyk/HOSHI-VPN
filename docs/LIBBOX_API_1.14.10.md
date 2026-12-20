@@ -153,3 +153,9 @@ These are implementation requirements, not a claim that the current service
 already establishes a TUN. The current `HoshiVpnService` remains a registration
 stub until the adapter and `CommandServer` lifecycle are implemented and
 tested together.
+
+## Kotlin adapter compatibility audit
+
+The upstream SFA `dev` implementation is useful for Android behavior, but it is not a drop-in source for this app's pinned generated binding. Its Kotlin source uses collection-style extensions and newer generated reference wrappers (for example nullable listener refs and iterable `TunOptions` properties), while this project's resolved 1.14.10 Java surface exposes gomobile iterator interfaces directly (`StringIterator` and `RoutePrefixIterator`) and non-null listener parameters. The Android TUN implementation must explicitly consume those iterators and implement the exact Java interface signatures verified by CI. Do not copy SFA's collection loops or callback signatures without a compile-time adaptation against this artifact.
+
+The SFA Android 10 behavior reference confirms the intended Builder mapping: configure MTU and addresses, add DNS only when DNS mode is enabled, use the precomputed route-range iterators below API 33, apply package allow/deny lists, establish the descriptor, and retain its ownership until engine shutdown. This is a behavioral reference only; the adapter still needs to be written against this repository's exact binding.
