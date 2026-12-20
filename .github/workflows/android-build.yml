@@ -44,19 +44,12 @@ jobs:
           test -n "$AAR"
           mkdir -p build/libbox-inspect
           unzip -p "$AAR" classes.jar > build/libbox-inspect/classes.jar
-          jar tf build/libbox-inspect/classes.jar | grep '\.class        uses: actions/upload-artifact@v4
-        with:
-          name: hoshi-vpn-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 7
- | sort > build/libbox-inspect/classes.txt
+          jar tf build/libbox-inspect/classes.jar | grep -E '\.class$' | sort > build/libbox-inspect/classes.txt
           echo "=== libbox 1.14.10 class inventory ==="
           cat build/libbox-inspect/classes.txt
           echo "=== Relevant public signatures ==="
           while IFS= read -r entry; do
-            class_name="${entry%.class}"
-            class_name="${class_name//\//.}"
+            class_name="$(printf '%s' "$entry" | sed 's#/#.#g; s#\.class$##')"
             if [[ "$class_name" =~ (Setup|Platform|Command|Service|Tun|Options|Callback|Interface) ]]; then
               echo "--- $class_name"
               javap -classpath build/libbox-inspect/classes.jar -public "$class_name" || true
