@@ -100,3 +100,56 @@ The current SFA `dev` sources are useful architectural references but are not pr
 of binary/API compatibility with this pinned AAR. In particular, generated Java
 iterator types and Kotlin collection adapters differ across versions. Before copying
 any upstream implementation, match it to the exact libbox 1.14.10 source/API.
+
+## Verified value types and Android TUN mapping
+
+The CI inspection for commit `f2bbca271712afd23766b1ff37e2d53c5b180024`
+(run #39) also confirmed these exact public contracts:
+
+- `RoutePrefix`: no-argument constructor; read-only `address()`,
+  `mask()`, `prefix()`, and `string()`.
+- `RoutePrefixIterator`: `hasNext()`, `next(): RoutePrefix`.
+- `StringIterator`: `hasNext()`, `len()`, `next(): String`.
+- `NetworkInterface`: mutable index, MTU, name, addresses, flags, type,
+  DNS servers, gateways, and metered state; collection fields use
+  `StringIterator`.
+- `NetworkInterfaceIterator`: `hasNext()`, `next(): NetworkInterface`.
+- `InterfaceUpdateListener`: `updateDefaultInterface(String, int, boolean, boolean)`
+  and `updateNetworkPath(String)`.
+- `NeighborUpdateListener`: `updateNeighborTable(NeighborEntryIterator)`.
+- `NeighborEntryIterator`: `hasNext()`, `next(): NeighborEntry`.
+- `NeighborEntry`: mutable address, MAC address, and hostname.
+- `ExchangeContext`: `errnoCode(int)`, `errorCode(int)`,
+  `onCancel(Func)`, `rawSuccess(byte[])`, and `success(String)`.
+- `PlatformUser`: mutable username, uid, gid, home directory, shell, and
+  groups; groups use `Int32Iterator`.
+- `BridgeOptions`: mutable bridge name, MTU, IPv4/IPv6 ports, interface,
+  rule index, and route table.
+- `OverrideOptions`: mutable auto-redirect and include/exclude package
+  iterators.
+- `CommandServerHandler`: `connectSSHAgent()`, `getSystemProxyStatus()`,
+  `serviceReload()`, `serviceStop()`, `setSystemProxyEnabled(boolean)`,
+  `triggerNativeCrash()`, and `writeDebugMessage(String)`.
+
+### Android 10 TUN requirements
+
+For the target device (Android 10), the TUN adapter must:
+
+1. Verify VPN consent before establishing the interface.
+2. Build the Android `VpnService.Builder` from the exact `TunOptions`
+   getters: MTU, IPv4/IPv6 addresses, DNS mode and DNS iterator, auto-route,
+   route-range iterators, and include/exclude package iterators.
+3. On Android versions before API 33, use the precomputed
+   `inet4RouteRange` and `inet6RouteRange` iterators. Do not try to call
+   the newer `IpPrefix` route/exclusion overloads on Android 10.
+4. Retain the established `ParcelFileDescriptor` for the lifetime of the
+   engine, return its file descriptor from `openTun`, and close it on
+   engine stop, revoke, startup failure, and service destruction. Do not
+   close it immediately after returning the integer descriptor.
+5. Protect engine-created outbound sockets through the Android VPN service
+   before they connect, so they do not loop back into the VPN.
+
+These are implementation requirements, not a claim that the current service
+already establishes a TUN. The current `HoshiVpnService` remains a registration
+stub until the adapter and `CommandServer` lifecycle are implemented and
+tested together.
