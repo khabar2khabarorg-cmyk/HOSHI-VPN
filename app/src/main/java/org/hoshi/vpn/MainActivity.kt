@@ -168,6 +168,10 @@ class MainActivity : Activity() {
     }
 
     private fun requestVpnPermissionAndConnect() {
+        if (!(application as HoshiApplication).isLibboxInitialized) {
+            status.text = "موتور VPN در این اجرا آماده نشده است؛ برنامه را ببند و دوباره باز کن."
+            return
+        }
         try {
             check(profileStore.read() != null) {
                 "ابتدا یک پروفایل معتبر وارد و ذخیره کن."
@@ -223,6 +227,9 @@ class MainActivity : Activity() {
             false
         }
         status.text = buildString {
+            if (!(application as HoshiApplication).isLibboxInitialized) {
+                append("موتور sing-box آماده نشد؛ اتصال در دسترس نیست.\n")
+            }
             append(permissionStatus())
             if (hasProfile) append("\nپروفایل ذخیره‌شده آماده است.")
             else append("\nابتدا یک پروفایل معتبر وارد کن.")
