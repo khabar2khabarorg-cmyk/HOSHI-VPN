@@ -147,7 +147,7 @@ internal class HoshiPlatformInterface(
             userId = uid
             userName = "uid:$uid"
             processPath = ""
-            androidPackageNames = ListStringIterator(packages)
+            setAndroidPackageNames(ListStringIterator(packages))
         }
     }
 
@@ -155,7 +155,7 @@ internal class HoshiPlatformInterface(
         userId = -1
         userName = ""
         processPath = ""
-        androidPackageNames = ListStringIterator(emptyList())
+        setAndroidPackageNames(ListStringIterator(emptyList()))
     }
 
     /**
