@@ -296,7 +296,8 @@ internal class HoshiPlatformInterface(
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
                         connectivity.registerBestMatchingNetworkCallback(
                             physicalNetworkRequest(),
-                            callback
+                            callback,
+                            null
                         )
                     }
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> {
