@@ -6,6 +6,8 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.net.RouteInfo
 import io.nekohasekai.libbox.BridgeOptions
 import io.nekohasekai.libbox.BridgeSession
@@ -297,7 +299,7 @@ internal class HoshiPlatformInterface(
                         connectivity.registerBestMatchingNetworkCallback(
                             physicalNetworkRequest(),
                             callback,
-                            null
+                            Handler(Looper.getMainLooper())
                         )
                     }
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> {
