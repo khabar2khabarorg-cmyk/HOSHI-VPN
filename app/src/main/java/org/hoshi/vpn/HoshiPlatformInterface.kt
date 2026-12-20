@@ -26,6 +26,7 @@ import io.nekohasekai.libbox.StringIterator
 import io.nekohasekai.libbox.TunOptions
 import io.nekohasekai.libbox.WIFIState
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.NetworkInterface as JavaNetworkInterface
 import java.util.concurrent.ConcurrentHashMap
 
@@ -122,9 +123,39 @@ internal class HoshiPlatformInterface(
         destinationAddress: String,
         destinationPort: Int
     ): ConnectionOwner {
-        throw UnsupportedOperationException(
-            "Connection-owner lookup is not implemented for this Android adapter"
-        )
+        // ConnectivityManager exposes connection-owner lookup from Android 10.
+        // Older releases cannot provide this information through the public API.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return emptyConnectionOwner()
+        }
+
+        val local = InetSocketAddress(InetAddress.getByName(sourceAddress), sourcePort)
+        val remote = InetSocketAddress(InetAddress.getByName(destinationAddress), destinationPort)
+        val uid = (vpnService.getSystemService(Context.CONNECTIVITY_SERVICE)
+            as? ConnectivityManager)
+            ?.getConnectionOwnerUid(protocol, local, remote)
+            ?: return emptyConnectionOwner()
+
+        if (uid < 0) return emptyConnectionOwner()
+
+        val packages = vpnService.packageManager.getPackagesForUid(uid)
+            ?.filter { it.isNotBlank() }
+            ?.distinct()
+            .orEmpty()
+
+        return ConnectionOwner().apply {
+            userId = uid
+            userName = "uid:$uid"
+            processPath = ""
+            androidPackageNames = ListStringIterator(packages)
+        }
+    }
+
+    private fun emptyConnectionOwner() = ConnectionOwner().apply {
+        userId = -1
+        userName = ""
+        processPath = ""
+        androidPackageNames = ListStringIterator(emptyList())
     }
 
     /**
