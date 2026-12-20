@@ -3,6 +3,7 @@ package org.hoshi.vpn
 import android.app.Activity
 import android.content.Intent
 import android.net.VpnService
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
@@ -10,11 +11,10 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import java.io.ByteArrayOutputStream
 
 /**
- * Profile import and VPN-permission onboarding.
- * Importing and validating a profile does not start a VPN tunnel.
+ * Minimal profile management and VPN connection controls.
+ * A profile must be validated and saved before the service can connect.
  */
 class MainActivity : Activity() {
 
@@ -59,9 +59,13 @@ class MainActivity : Activity() {
             text = "Delete saved profile"
             setOnClickListener { deleteProfile() }
         }
-        val permissionButton = Button(this).apply {
-            text = "Grant VPN permission"
-            setOnClickListener { requestVpnPermission() }
+        val connectButton = Button(this).apply {
+            text = "اتصال به VPN"
+            setOnClickListener { requestVpnPermissionAndConnect() }
+        }
+        val disconnectButton = Button(this).apply {
+            text = "قطع اتصال"
+            setOnClickListener { sendVpnServiceAction(HoshiVpnService.ACTION_DISCONNECT) }
         }
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -74,7 +78,8 @@ class MainActivity : Activity() {
             addView(saveButton, matchWrap().apply { topMargin = 4 })
             addView(loadButton, matchWrap().apply { topMargin = 4 })
             addView(deleteButton, matchWrap().apply { topMargin = 4 })
-            addView(permissionButton, matchWrap().apply { topMargin = 12 })
+            addView(connectButton, matchWrap().apply { topMargin = 12 })
+            addView(disconnectButton, matchWrap().apply { topMargin = 4 })
         }
         setContentView(layout)
         refreshProfileStatus()
@@ -86,10 +91,11 @@ class MainActivity : Activity() {
         if (resultCode != RESULT_OK || data == null) return
         when (requestCode) {
             VPN_PERMISSION_REQUEST -> {
-                status.text = if (VpnService.prepare(this) == null) {
-                    "VPN permission granted. No VPN tunnel is active yet."
+                if (VpnService.prepare(this) == null) {
+                    status.text = "مجوز VPN صادر شد؛ در حال شروع اتصال…"
+                    startVpnService()
                 } else {
-                    "VPN permission was not granted. No VPN tunnel is active."
+                    status.text = "مجوز VPN صادر نشد."
                 }
             }
             CONFIG_FILE_REQUEST -> importSelectedFile(data)
@@ -111,7 +117,7 @@ class MainActivity : Activity() {
             val input = contentResolver.openInputStream(uri)
                 ?: throw IllegalStateException("Unable to open selected file")
             val bytes = input.use { stream ->
-                val output = ByteArrayOutputStream()
+                val output = java.io.ByteArrayOutputStream()
                 val buffer = ByteArray(8192)
                 var total = 0
                 while (true) {
@@ -126,7 +132,7 @@ class MainActivity : Activity() {
                 output.toByteArray()
             }
             configEditor.setText(bytes.toString(Charsets.UTF_8))
-            status.text = "File imported into the editor. Validate and save it before use."
+            status.text = "فایل وارد شد؛ برای استفاده ابتدا اعتبارسنجی و ذخیره کن."
         } catch (error: Exception) {
             status.text = safeError(error)
         }
@@ -135,7 +141,7 @@ class MainActivity : Activity() {
     private fun saveProfile() {
         try {
             profileStore.save(configEditor.text.toString())
-            status.text = "Configuration validated by sing-box and saved privately on this device. VPN is not connected."
+            status.text = "پروفایل معتبر است و به‌صورت خصوصی ذخیره شد. هنوز متصل نیستی."
         } catch (error: Exception) {
             status.text = safeError(error)
         }
@@ -145,10 +151,10 @@ class MainActivity : Activity() {
         try {
             val config = profileStore.read()
             if (config == null) {
-                status.text = "No saved profile found."
+                status.text = "پروفایل ذخیره‌شده‌ای پیدا نشد."
             } else {
                 configEditor.setText(config)
-                status.text = "Saved profile loaded. VPN is not connected."
+                status.text = "پروفایل بارگذاری شد. برای اتصال دکمه اتصال را بزن."
             }
         } catch (error: Exception) {
             status.text = safeError(error)
@@ -158,16 +164,55 @@ class MainActivity : Activity() {
     private fun deleteProfile() {
         profileStore.delete()
         configEditor.text.clear()
-        status.text = "Saved profile deleted."
+        status.text = "پروفایل ذخیره‌شده حذف شد."
     }
 
-    private fun requestVpnPermission() {
+    private fun requestVpnPermissionAndConnect() {
+        try {
+            check(profileStore.read() != null) {
+                "ابتدا یک پروفایل معتبر وارد و ذخیره کن."
+            }
+        } catch (error: Exception) {
+            status.text = error.message ?: "پروفایل قابل استفاده نیست."
+            return
+        }
+
         val consentIntent = VpnService.prepare(this)
         if (consentIntent == null) {
-            status.text = "VPN permission already granted. Engine connection is not implemented yet."
+            startVpnService()
         } else {
             @Suppress("DEPRECATION")
             startActivityForResult(consentIntent, VPN_PERMISSION_REQUEST)
+        }
+    }
+
+    private fun startVpnService() {
+        val intent = Intent(this, HoshiVpnService::class.java).apply {
+            action = HoshiVpnService.ACTION_CONNECT
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+            status.text = "درخواست اتصال ارسال شد؛ وضعیت را از اعلان HOSHI VPN دنبال کن."
+        } catch (error: Exception) {
+            status.text = "شروع سرویس VPN ناموفق بود. دوباره تلاش کن."
+        }
+    }
+
+    private fun sendVpnServiceAction(action: String) {
+        val intent = Intent(this, HoshiVpnService::class.java).apply { this.action = action }
+        try {
+            startService(intent)
+            status.text = if (action == HoshiVpnService.ACTION_DISCONNECT) {
+                "درخواست قطع اتصال ارسال شد."
+            } else {
+                status.text
+            }
+        } catch (_: Exception) {
+            status.text = "ارسال درخواست به سرویس ناموفق بود."
         }
     }
 
@@ -177,24 +222,26 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             false
         }
-        if (hasProfile) {
-            status.text = "${permissionStatus()}\nA saved profile is available."
+        status.text = buildString {
+            append(permissionStatus())
+            if (hasProfile) append("\nپروفایل ذخیره‌شده آماده است.")
+            else append("\nابتدا یک پروفایل معتبر وارد کن.")
         }
     }
 
     private fun permissionStatus(): String =
         if (VpnService.prepare(this) == null) {
-            "VPN permission granted. Engine connection is not implemented yet."
+            "مجوز VPN صادر شده است."
         } else {
-            "VPN permission is required. No VPN tunnel is active."
+            "برای اتصال، مجوز VPN لازم است."
         }
 
     private fun safeError(error: Exception): String {
         val message = error.message.orEmpty()
         return when {
-            message.contains("1 MiB") -> "Import rejected: configuration exceeds the 1 MiB limit."
-            message.contains("empty", ignoreCase = true) -> "Import rejected: configuration is empty."
-            else -> "Configuration could not be imported or validated. Check the JSON and sing-box format."
+            message.contains("1 MiB") -> "ورود ناموفق: حجم تنظیمات بیشتر از ۱ مگابایت است."
+            message.contains("empty", ignoreCase = true) -> "ورود ناموفق: فایل تنظیمات خالی است."
+            else -> "تنظیمات معتبر نیست؛ قالب JSON و سازگاری sing-box را بررسی کن."
         }
     }
 
