@@ -161,8 +161,7 @@ internal class HoshiPlatformInterface(
                     val destination = route.destination
                     destination != null &&
                         destination.prefixLength == 0 &&
-                        route.gateway != null &&
-                        !route.gateway.isAnyLocalAddress
+                        route.gateway?.isAnyLocalAddress == false
                 }
                 .mapNotNull { route -> route.gateway?.let(::withoutScope) }
                 .distinct()
