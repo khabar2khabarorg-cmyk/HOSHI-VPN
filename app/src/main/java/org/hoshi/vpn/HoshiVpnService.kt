@@ -50,7 +50,9 @@ class HoshiVpnService : VpnService() {
                     } catch (error: Exception) {
                         Log.e(TAG, "Unable to start sing-box engine", error)
                         stopEngine()
-                        updateNotification("اتصال ناموفق بود؛ پروفایل و اینترنت را بررسی کنید")
+                        updateNotification("اتصال ناموفق بود؛ پروفایل و موتور VPN را بررسی کنید")
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        stopSelf(startId)
                     }
                 }
             }
@@ -69,6 +71,9 @@ class HoshiVpnService : VpnService() {
     @Synchronized
     @Throws(Exception::class)
     internal fun startEngine(config: String) {
+        check((application as HoshiApplication).isLibboxInitialized) {
+            "sing-box engine initialization failed"
+        }
         check(VpnService.prepare(this) == null) {
             "VPN permission has not been granted"
         }
