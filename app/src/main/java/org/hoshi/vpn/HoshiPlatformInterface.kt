@@ -59,6 +59,11 @@ internal class HoshiPlatformInterface(
     override fun openTun(options: TunOptions): Int =
         vpnService.openTun(options)
 
+    /** Releases the Android-owned TUN descriptor after libbox has stopped. */
+    fun closeTun() {
+        vpnService.closeTun()
+    }
+
     override fun registerMyInterface(name: String) {
         tunInterfaceName = name.takeIf { it.isNotBlank() }
     }
