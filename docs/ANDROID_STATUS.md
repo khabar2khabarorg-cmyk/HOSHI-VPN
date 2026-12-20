@@ -13,6 +13,7 @@ The Android Gradle project now declares the pinned sing-box Android binding depe
 - Initial Android application module and launch screen.
 - Gradle build workflow for GitHub Actions.
 - Pinned libbox dependency declaration.
+- Added an application-level `libbox.setup(SetupOptions)` initializer using app-private directories.
 - Minimum Android API raised to 24, matching libbox 1.14.10 and still compatible with the Samsung Galaxy A20s target (Android 10).
 - Android internet permission required for remote proxy connections.
 
