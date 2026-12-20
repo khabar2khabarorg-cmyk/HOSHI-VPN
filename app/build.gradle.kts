@@ -38,3 +38,8 @@ android {
         jvmTarget = "17"
     }
 }
+
+dependencies {
+    // Official Android binding for the sing-box core. Version pinned for reproducible builds.
+    implementation("com.github.singbox-android:libbox:1.14.10")
+}
