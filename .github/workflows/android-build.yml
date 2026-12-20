@@ -36,6 +36,33 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug
 
+      - name: Inspect pinned libbox public API
+        shell: bash
+        run: |
+          set -euo pipefail
+          AAR="$(find "$HOME/.gradle/caches/modules-2/files-2.1/com.github.singbox-android/libbox/1.14.10" -type f -name '*.aar' -print -quit)"
+          test -n "$AAR"
+          mkdir -p build/libbox-inspect
+          unzip -p "$AAR" classes.jar > build/libbox-inspect/classes.jar
+          jar tf build/libbox-inspect/classes.jar | grep '\.class        uses: actions/upload-artifact@v4
+        with:
+          name: hoshi-vpn-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+ | sort > build/libbox-inspect/classes.txt
+          echo "=== libbox 1.14.10 class inventory ==="
+          cat build/libbox-inspect/classes.txt
+          echo "=== Relevant public signatures ==="
+          while IFS= read -r entry; do
+            class_name="${entry%.class}"
+            class_name="${class_name//\//.}"
+            if [[ "$class_name" =~ (Setup|Platform|Command|Service|Tun|Options|Callback|Interface) ]]; then
+              echo "--- $class_name"
+              javap -classpath build/libbox-inspect/classes.jar -public "$class_name" || true
+            fi
+          done < build/libbox-inspect/classes.txt
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
