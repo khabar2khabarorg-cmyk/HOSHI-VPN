@@ -164,7 +164,7 @@ internal class HoshiPlatformInterface(
                         route.gateway != null &&
                         !route.gateway.isAnyLocalAddress
                 }
-                .mapNotNull { route -> withoutScope(route.gateway) }
+                .mapNotNull { route -> route.gateway?.let(::withoutScope) }
                 .distinct()
                 .toList()
 
