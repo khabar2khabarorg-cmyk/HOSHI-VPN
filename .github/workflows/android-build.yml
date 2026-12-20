@@ -74,7 +74,19 @@ jobs:
             io.nekohasekai.libbox.StringIterator \
             io.nekohasekai.libbox.StringBox \
             io.nekohasekai.libbox.SystemProxyStatus \
-            io.nekohasekai.libbox.SetupOptions; do
+            io.nekohasekai.libbox.SetupOptions \
+            io.nekohasekai.libbox.RoutePrefix \
+            io.nekohasekai.libbox.ExchangeContext \
+            io.nekohasekai.libbox.NeighborEntryIterator \
+            io.nekohasekai.libbox.NeighborEntry \
+            io.nekohasekai.libbox.Int32Iterator \
+            io.nekohasekai.libbox.PlatformUser \
+            io.nekohasekai.libbox.InterfaceUpdateListener \
+            io.nekohasekai.libbox.NetworkInterfaceIterator \
+            io.nekohasekai.libbox.NetworkInterface \
+            io.nekohasekai.libbox.BridgeOptions \
+            io.nekohasekai.libbox.CommandServerHandler \
+            io.nekohasekai.libbox.OverrideOptions; do
             echo "--- $class_name"
             javap -classpath build/libbox-inspect/classes.jar -public "$class_name" || true
           done
