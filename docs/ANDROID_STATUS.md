@@ -12,32 +12,32 @@ The Android Gradle project declares the pinned sing-box Android binding:
 ## Implemented
 
 - Initial Android application module and launch screen.
-- GitHub Actions workflow that builds the debug APK.
-- Workflow configured to upload the generated debug APK as a short-lived Actions artifact.
+- GitHub Actions workflow for debug APK compilation and temporary artifact upload.
 - Pinned libbox dependency declaration.
 - Internet permission for remote proxy connections.
-- A minimal `Application` subclass; libbox initialization is deliberately deferred until its exact API is verified.
+- Minimal Android Application entry point.
 
 ## Build status
 
-The latest verified build before APK-artifact upload was GitHub Actions run 13, and its `debug-build` job completed successfully. That run did not publish an APK artifact because the workflow had no upload step. The workflow now includes an artifact-upload step; its next run must be checked to verify that the APK is actually available.
+The latest attempted build (run 16) failed during Kotlin compilation. The attempted `HoshiApplication` initialization copied the upstream SFA setup call, but the pinned `com.github.singbox-android:libbox:1.14.10` artifact does not expose that API in the same form. That call has been removed to restore a clean baseline. The next CI run must be checked before considering the baseline build healthy.
 
 ## Not implemented or verified yet
 
-- No libbox engine initialization or platform adapter.
-- No Android `VpnService` tunnel.
-- No profile parser/import flow.
-- No automatic server selection.
-- No verified VPN connection or device test.
-- No release-signed APK.
+- Exact generated API mapping for the pinned libbox artifact.
+- libbox engine initialization and Android PlatformInterface adapter.
+- Android `VpnService` tunnel and foreground-service lifecycle.
+- Profile parser/import flow.
+- Automatic server selection.
+- Verified VPN connection or physical-device test.
+- Release-signed APK.
 
 ## Next engineering tasks
 
-1. Verify the next CI run and download/check its debug APK artifact.
-2. Inspect the exact API exposed by the pinned libbox dependency and its upstream Android integration.
-3. Implement a foreground Android `VpnService` with explicit user consent and safe start/stop lifecycle.
-4. Add strict profile parsing and validation before passing configuration to the engine.
-5. Add connection state, notification, DNS/routing, reconnect and leak tests.
-6. Test on physical devices, including the Samsung Galaxy A20s target.
+1. Confirm the clean baseline compiles in CI.
+2. Inspect the generated API shipped in the exact pinned libbox 1.14.10 artifact, rather than assuming it matches SFA's current source tree.
+3. Implement a minimal `PlatformInterface` adapter and foreground `VpnService` using the matching API.
+4. Add explicit VPN consent, safe start/stop lifecycle, notification, and descriptor cleanup.
+5. Add strict profile parsing and validation before passing configuration to the engine.
+6. Test DNS, IPv4/IPv6 routing, reconnect, and traffic leaks on Android 10 hardware.
 
 A successful APK build alone does not prove that VPN traffic is routed correctly. Tunnel, DNS, IPv4/IPv6, reconnect and leak tests are required before calling the app functional.
