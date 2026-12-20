@@ -74,6 +74,10 @@ internal class HoshiPlatformInterface(
         // Neighbor monitoring is not enabled by this Android MVP.
     }
 
+    override fun cancelNotification(identifier: String, typeID: Int) {
+        // HOSHI does not post libbox notifications yet, so there is nothing to cancel.
+    }
+
     override fun clearDNSCache() {
         // Android's system resolver cache is not app-clearable.
     }
