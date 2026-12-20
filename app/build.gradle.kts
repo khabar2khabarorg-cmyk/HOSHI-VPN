@@ -42,4 +42,6 @@ android {
 dependencies {
     // Official Android binding for the sing-box core. Version pinned for reproducible builds.
     implementation("com.github.singbox-android:libbox:1.14.10")
+
+    testImplementation("junit:junit:4.13.2")
 }
