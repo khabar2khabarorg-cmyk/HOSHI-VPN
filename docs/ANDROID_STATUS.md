@@ -2,42 +2,46 @@
 
 ## Current milestone
 
-The Android Gradle project declares the pinned sing-box Android binding:
+The Android project uses the pinned sing-box Android binding:
 
 - Maven coordinate: `com.github.singbox-android:libbox:1.14.10`
 - Repository: JitPack (configured in `settings.gradle.kts`)
 - Dependency license: GPL-3.0; review `THIRD_PARTY_NOTICES.md` before redistribution.
-- Minimum Android API: 24; compatible at the OS level with the Samsung Galaxy A20s target running Android 10.
+- Minimum Android API: 24; Android 10 on the Samsung Galaxy A20s is within the declared OS range.
 
 ## Implemented
 
-- Initial Android application module and launch screen.
-- GitHub Actions workflow for debug APK compilation and temporary artifact upload.
-- Pinned libbox dependency declaration.
-- Internet permission for remote proxy connections.
-- Minimal Android Application entry point.
+- Android application module and launch screen.
+- GitHub Actions debug-build workflow and temporary artifact upload.
+- Pinned libbox dependency.
+- Process-wide `Libbox.setup(SetupOptions)` initialization using the exact pinned artifact API.
+- Exact public API inventory from the resolved libbox 1.14.10 AAR in `docs/LIBBOX_API_1.14.10.md`.
+- Android `VpnService` manifest registration and service class.
+- User-triggered Android VPN consent flow using `VpnService.prepare()`.
+- Explicit UI state that distinguishes granted VPN permission from an active tunnel.
 
 ## Build status
 
-The latest attempted build (run 16) failed during Kotlin compilation. The attempted `HoshiApplication` initialization copied the upstream SFA setup call, but the pinned `com.github.singbox-android:libbox:1.14.10` artifact does not expose that API in the same form. That call has been removed to restore a clean baseline. The next CI run must be checked before considering the baseline build healthy.
+GitHub Actions run 23 passed for commit `1abd1cf75c6a9a8671f14d3f6229a9eedb30cb8f`. This validates the documented API inventory and the then-current Android project compilation.
+
+Every subsequent code change must be validated by its own CI run before it is treated as build-safe.
 
 ## Not implemented or verified yet
 
-- Exact generated API mapping for the pinned libbox artifact.
-- libbox engine initialization and Android PlatformInterface adapter.
-- Android `VpnService` tunnel and foreground-service lifecycle.
-- Profile parser/import flow.
-- Automatic server selection.
-- Verified VPN connection or physical-device test.
-- Release-signed APK.
+- Full `PlatformInterface` adapter for Android connectivity, notifications, and socket protection.
+- `CommandServer` creation and lifecycle integration.
+- TUN establishment from libbox `TunOptions` and safe file-descriptor ownership/cleanup.
+- Foreground notification lifecycle for an active VPN.
+- Profile parser/import and strict configuration validation.
+- Actual proxy connection, DNS/IPv4/IPv6 routing, reconnect, or leak testing.
+- Physical-device test or release-signed APK.
 
 ## Next engineering tasks
 
-1. Confirm the clean baseline compiles in CI.
-2. Inspect the generated API shipped in the exact pinned libbox 1.14.10 artifact, rather than assuming it matches SFA's current source tree.
-3. Implement a minimal `PlatformInterface` adapter and foreground `VpnService` using the matching API.
-4. Add explicit VPN consent, safe start/stop lifecycle, notification, and descriptor cleanup.
-5. Add strict profile parsing and validation before passing configuration to the engine.
-6. Test DNS, IPv4/IPv6 routing, reconnect, and traffic leaks on Android 10 hardware.
+1. Implement every required callback from the pinned `PlatformInterface` contract using Android APIs and explicit safe behavior for unsupported capabilities.
+2. Connect `openTun(TunOptions)` to `VpnService.Builder.establish()`, preserving descriptor ownership and cleanup on stop, revoke, and failure.
+3. Own `CommandServer` in the VPN service and start only validated user-supplied profiles.
+4. Add foreground-service notification and truthful engine-state reporting.
+5. Test DNS, IPv4/IPv6 routing, reconnect, process death, revoke, and traffic leaks on Android 10 hardware.
 
-A successful APK build alone does not prove that VPN traffic is routed correctly. Tunnel, DNS, IPv4/IPv6, reconnect and leak tests are required before calling the app functional.
+**Important:** granting Android VPN permission is not a VPN connection. The current service registration is a scaffold only; it deliberately does not establish a tunnel or claim that traffic is protected. A successful APK build alone does not prove VPN functionality.
