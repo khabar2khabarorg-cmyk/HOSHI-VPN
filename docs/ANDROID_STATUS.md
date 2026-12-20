@@ -19,13 +19,15 @@ The Android project uses the pinned sing-box Android binding:
 - User-triggered Android VPN consent flow using `VpnService.prepare()`.
 - Explicit UI state distinguishing granted VPN permission from an active tunnel.
 - `ProfileStore`: validates configuration with `Libbox.checkConfig` and stores one active profile atomically in app-private internal storage. Reads are revalidated; profile content is never logged or written to shared storage.
-- 1 MiB maximum profile size.
+- 1 MiB maximum profile size, enforced against UTF-8 bytes before invoking the native parser.
+- Pure Kotlin `ProfileValidator` boundary and JVM unit tests for blank, oversized, accepted, parser-rejected, and multibyte UTF-8 inputs.
+- GitHub Actions now runs `testDebugUnitTest` in addition to the debug build.
 - User-facing profile editor with paste/import-from-file, validate-and-save, load, and delete actions.
 - File imports use Android's Storage Access Framework and enforce the size limit while streaming; parser errors are presented without exposing raw configuration text.
 
 ## Build status
 
-GitHub Actions runs 28 and 29 passed for the profile storage and documentation commits. The profile import UI change must pass its own CI run before it is treated as build-safe.
+GitHub Actions runs 28 and 29 passed for the profile storage and documentation commits. The profile import UI and profile-validator test changes are being checked by CI; verify the latest run before treating them as build-safe.
 
 ## Not implemented or verified yet
 
