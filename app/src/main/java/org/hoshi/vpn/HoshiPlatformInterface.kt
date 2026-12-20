@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.os.Build
 import android.net.RouteInfo
 import io.nekohasekai.libbox.BridgeOptions
 import io.nekohasekai.libbox.BridgeSession
@@ -23,6 +25,7 @@ import io.nekohasekai.libbox.TunOptions
 import io.nekohasekai.libbox.WIFIState
 import java.net.InetAddress
 import java.net.NetworkInterface as JavaNetworkInterface
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Conservative adapter for the pinned libbox 1.14.10 Android binding.
@@ -39,6 +42,10 @@ internal class HoshiPlatformInterface(
 
     @Volatile
     private var tunInterfaceName: String? = null
+
+    private val monitorLock = Any()
+    private val defaultNetworkCallbacks =
+        ConcurrentHashMap<InterfaceUpdateListener, ConnectivityManager.NetworkCallback>()
 
     override fun autoDetectInterfaceControl(fileDescriptor: Int) {
         check(vpnService.protect(fileDescriptor)) {
@@ -74,7 +81,16 @@ internal class HoshiPlatformInterface(
     override fun readWIFIState(): WIFIState = WIFIState("", "")
 
     override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
-        // Implemented in the next network-integration step.
+        val callback = synchronized(monitorLock) {
+            defaultNetworkCallbacks.remove(listener)
+        } ?: return
+        val connectivity = vpnService.getSystemService(Context.CONNECTIVITY_SERVICE)
+            as? ConnectivityManager ?: return
+        try {
+            connectivity.unregisterNetworkCallback(callback)
+        } catch (_: IllegalArgumentException) {
+            // Already unregistered by the framework or a previous close.
+        }
     }
 
     override fun closeNeighborMonitor(listener: NeighborUpdateListener) {
@@ -235,10 +251,121 @@ internal class HoshiPlatformInterface(
     }
 
     override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
-        throw UnsupportedOperationException(
-            "Default-network monitoring must be implemented before CommandServer startup"
-        )
+        val connectivity = vpnService.getSystemService(Context.CONNECTIVITY_SERVICE)
+            as? ConnectivityManager
+            ?: throw IllegalStateException("Android ConnectivityManager is unavailable")
+
+        synchronized(monitorLock) {
+            if (defaultNetworkCallbacks.containsKey(listener)) return
+
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    publishDefaultNetwork(connectivity, network, listener)
+                }
+
+                override fun onCapabilitiesChanged(
+                    network: Network,
+                    networkCapabilities: NetworkCapabilities
+                ) {
+                    if (networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                        publishNoDefaultNetwork(listener)
+                    } else {
+                        publishDefaultNetwork(connectivity, network, listener)
+                    }
+                }
+
+                override fun onLinkPropertiesChanged(
+                    network: Network,
+                    linkProperties: android.net.LinkProperties
+                ) {
+                    publishDefaultNetwork(connectivity, network, listener)
+                }
+
+                override fun onLost(network: Network) {
+                    publishNoDefaultNetwork(listener)
+                }
+            }
+
+            // Android 9-11's default callback can report this app's own VPN.
+            // Match the upstream sing-box Android strategy: best-matching
+            // physical network on Android 12+, a NOT_VPN request on 9-11,
+            // and the default callback on Android 7-8.1 (before VPN defaults
+            // were reported by this API).
+            try {
+                when {
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+                        connectivity.registerBestMatchingNetworkCallback(
+                            physicalNetworkRequest(),
+                            callback
+                        )
+                    }
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> {
+                        connectivity.requestNetwork(physicalNetworkRequest(), callback)
+                    }
+                    else -> {
+                        connectivity.registerDefaultNetworkCallback(callback)
+                    }
+                }
+                defaultNetworkCallbacks[listener] = callback
+            } catch (error: Exception) {
+                try {
+                    connectivity.unregisterNetworkCallback(callback)
+                } catch (_: Exception) {
+                    // Registration may have failed before the callback was installed.
+                }
+                throw error
+            }
+        }
     }
+
+    private fun publishDefaultNetwork(
+        connectivity: ConnectivityManager,
+        network: Network,
+        listener: InterfaceUpdateListener
+    ) {
+        val capabilities = connectivity.getNetworkCapabilities(network)
+        if (capabilities == null ||
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        ) {
+            publishNoDefaultNetwork(listener)
+            return
+        }
+
+        val interfaceName = connectivity.getLinkProperties(network)
+            ?.interfaceName
+            ?.takeIf { it.isNotBlank() }
+        val javaInterface = interfaceName?.let { name ->
+            try {
+                JavaNetworkInterface.getByName(name)
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        if (interfaceName == null || javaInterface == null || javaInterface.index <= 0) {
+            listener.updateDefaultInterface("", -1, false, false)
+            listener.updateNetworkPath("")
+            return
+        }
+
+        val isExpensive =
+            !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        // Android exposes no direct equivalent of Apple's constrained-path flag.
+        listener.updateDefaultInterface(interfaceName, javaInterface.index, isExpensive, false)
+        listener.updateNetworkPath(interfaceName)
+    }
+
+    private fun publishNoDefaultNetwork(listener: InterfaceUpdateListener) {
+        listener.updateDefaultInterface("", -1, false, false)
+        listener.updateNetworkPath("")
+    }
+
+    private fun physicalNetworkRequest(): NetworkRequest =
+        NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .build()
 
     override fun startNeighborMonitor(listener: NeighborUpdateListener) {
         throw UnsupportedOperationException("Neighbor monitoring is not enabled in HOSHI")
