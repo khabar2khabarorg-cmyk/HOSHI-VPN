@@ -36,6 +36,9 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug
 
+      - name: Run profile validation unit tests
+        run: gradle testDebugUnitTest
+
       - name: Inspect pinned libbox public API
         shell: bash
         run: |
