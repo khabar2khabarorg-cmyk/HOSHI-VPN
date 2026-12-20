@@ -217,10 +217,10 @@ class HoshiVpnService : VpnService() {
             .notify(NOTIFICATION_ID, buildNotification(message))
     }
 
-    private companion object {
-        const val TAG = "HoshiVpnService"
-        const val CHANNEL_ID = "hoshi_vpn_status"
-        const val NOTIFICATION_ID = 7401
+    companion object {
+        private const val TAG = "HoshiVpnService"
+        private const val CHANNEL_ID = "hoshi_vpn_status"
+        private const val NOTIFICATION_ID = 7401
         const val ACTION_CONNECT = "org.hoshi.vpn.action.CONNECT"
         const val ACTION_DISCONNECT = "org.hoshi.vpn.action.DISCONNECT"
     }
