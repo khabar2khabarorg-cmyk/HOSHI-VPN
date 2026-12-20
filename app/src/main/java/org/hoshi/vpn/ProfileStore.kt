@@ -58,17 +58,12 @@ class ProfileStore(filesDirectory: File) {
 
     @Throws(Exception::class)
     private fun validate(config: String) {
-        require(config.isNotBlank()) { "Profile is empty" }
-        require(config.toByteArray(StandardCharsets.UTF_8).size <= MAX_PROFILE_BYTES) {
-            "Profile exceeds the 1 MiB safety limit"
-        }
         // Native sing-box parser validates the complete configuration schema.
-        Libbox.checkConfig(config)
+        ProfileValidator.validate(config) { Libbox.checkConfig(it) }
     }
 
     private companion object {
         const val PROFILE_DIRECTORY = "profiles"
         const val ACTIVE_PROFILE_FILE = "active.json"
-        const val MAX_PROFILE_BYTES = 1024 * 1024
     }
 }
